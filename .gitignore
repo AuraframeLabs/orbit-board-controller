@@ -1,0 +1,10 @@
+controller.cfg
+controller.tmp
+*.log
+*.o
+*.obj
+orbit_controller
+*.vst3
+Windows/
+build/
+.DS_Store
