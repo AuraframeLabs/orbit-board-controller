@@ -5,7 +5,7 @@ A TrimUI Brick Pro controller for **Orbit Board FX** by Auraframe Labs. Play the
 ## Run on the Brick Pro
 
 1. Install Orbit Board FX v0.4 in FL Studio and load it on the mixer insert you want to control.
-2. Build `orbit_controller` for the Brick Pro and place it in `Apps/OrbitController/`, alongside `launch.sh`, `config.json`, and `icon.png`.
+2. Build `orbit_controller` for the Brick Pro and place it in `Apps/OrbitController/`, alongside `launch.sh`, `config.json`, and `icon.png`. On Linux, run `chmod +x Apps/OrbitController/launch.sh Apps/OrbitController/orbit_controller` before packaging the app.
 3. Copy `Apps/OrbitController/` into the `Apps` folder on your Brick's microSD card. Connect the Brick and PC to the same local network.
 4. Click **Arm this insert** in the VST3. Open **Orbit Board Controller** on the Brick, enter your PC's local IPv4 address and the plugin's pairing code, then press **A**.
 
