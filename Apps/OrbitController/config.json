@@ -1,0 +1,6 @@
+{
+  "label": "Orbit Board Controller",
+  "icon": "icon.png",
+  "launch": "launch.sh",
+  "description": "Control Orbit Board FX in FL Studio"
+}
