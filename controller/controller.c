@@ -3,6 +3,9 @@
 #include "glyphs.h"
 #include "../source/PerformanceProtocol.h"
 #include "../source/Banks.h"
+#include "../source/MotionNames.h"
+#include "../source/ChainNames.h"
+#include <math.h>
 #include <arpa/inet.h>
 #include <errno.h>
 #include <netinet/in.h>
@@ -15,7 +18,7 @@
 
 enum { WIDTH = 1024, HEIGHT = 768, NET_INTERVAL = 35, ACK_TIMEOUT = 500 };
 enum { KEY_OK=32, KEY_BACK=64, KEY_SETUP=128, KEY_UPBIT=256, KEY_DOWNBIT=512,
-       KEY_LEFTBIT=1024, KEY_RIGHTBIT=2048, KEY_TAP=4096, KEY_SCENE=8192, KEY_CLEAR=16384 };
+       KEY_LEFTBIT=1024, KEY_RIGHTBIT=2048, KEY_TAP=4096, KEY_SCENE=8192, KEY_CLEAR=16384, KEY_AUTO=32768 };
 
 typedef struct {
     int values[10];
@@ -25,7 +28,9 @@ typedef struct {
     int sent;
     OrbitPerformance previous_input, input;
     uint16_t rhythm;
-    uint8_t options;
+    uint8_t options, motion, phase, stereo;
+    uint8_t chain, chain_effects[3];
+    int effects_page;
     char ip[16];
     char error[128];
 } Connection;
@@ -118,7 +123,8 @@ static void start_link(Connection *c, int save)
     memset(&c->input, 0, sizeof c->input);
     memset(&c->previous_input, 0, sizeof c->previous_input);
     c->rhythm = 0;
-    c->options = 0;
+    c->options = c->motion = c->phase = c->stereo = c->chain = 0;
+    memset(c->chain_effects,0,sizeof c->chain_effects);
     c->config = 0;
 }
 
@@ -159,6 +165,11 @@ static void exchange(Connection *c, int held, uint32_t now)
         c->has_ack = 1;
         c->last_ack = now;
         c->options = reply.flags;
+        c->motion = reply.actions[2];
+        c->phase = reply.actions[3];
+        c->stereo = reply.actions[4];
+        c->chain = reply.actions[5];
+        memcpy(c->chain_effects,reply.actions+6,sizeof c->chain_effects);
         c->rhythm = (uint16_t)((unsigned)reply.actions[0] << 8 | reply.actions[1]);
         if (packet.bank & ORBIT_BANK_META) c->bank = packet.bank & ORBIT_BANK_MASK;
     }
@@ -176,6 +187,7 @@ static unsigned keyboard(int key)
         case 'v': return KEY_SCENE;
         case 'z': return KEY_CLEAR;
         case ' ': return KEY_OK;
+        case 'p': return KEY_AUTO;
         case 27: return KEY_BACK;
         case 'c': return KEY_SETUP;
         case KEY_UP: return KEY_UPBIT;
@@ -216,7 +228,7 @@ static unsigned controls(SDL_GameController **pad, unsigned *keys, int *running,
         [PAD_SOUTH] = KEY_BACK, [PAD_EAST] = KEY_OK, [PAD_WEST] = ORBIT_ECHO,
         [PAD_L1] = ORBIT_CHOP, [PAD_R1] = ORBIT_PHRASE, [PAD_SELECT] = KEY_SETUP,
         [PAD_NORTH] = KEY_TAP, [PAD_L3] = KEY_SCENE, [PAD_R3] = KEY_CLEAR,
-        [PAD_START] = KEY_OK, [PAD_UP] = KEY_UPBIT, [PAD_DOWN] = KEY_DOWNBIT,
+        [PAD_START] = KEY_AUTO, [PAD_UP] = KEY_UPBIT, [PAD_DOWN] = KEY_DOWNBIT,
         [PAD_LEFT] = KEY_LEFTBIT, [PAD_RIGHT] = KEY_RIGHTBIT
     };
     for (int i=0; i<(int)(sizeof buttons / sizeof buttons[0]); i++) {
@@ -265,19 +277,140 @@ static void label(SDL_Renderer *r, int x, int y, int scale, unsigned rgb, const 
 static void stick(SDL_Renderer *r, int x, int y, int sx, int sy, const char *name,
                   const char *horizontal, const char *vertical, unsigned tone)
 {
-    box(r,x,y,452,180,0x211934);
-    label(r,x+14,y+11,2,tone,name);
-    box(r,x+14,y+44,424,78,0x17152c);
-    for (int i=1; i<8; ++i)
-        box(r,x+14+i*53,y+44,1,78,i==4?0x776599:0x352b50);
-    box(r,x+14,y+82,424,1,0x776599);
-    const int xp = x+225+sx*192/127, yp = y+82-sy*31/127;
-    box(r,xp-10,yp,21,1,tone);
-    box(r,xp,yp-10,1,21,tone);
+    box(r,x,y,240,199,0x151b33);
+    box(r,x,y,240,1,0x495573);
+    label(r,x+11,y+12,2,tone,name);
+    box(r,x+12,y+43,216,99,0x101528);
+    for (int i=0; i<=6; ++i) box(r,x+12+i*36,y+43,1,99,i==3?0x42506c:0x25304a);
+    for (int i=0; i<=4; ++i) box(r,x+12,y+43+i*24,216,1,i==2?0x42506c:0x25304a);
+    const int xp = x+120+sx*94/127, yp = y+91-sy*40/127;
+    box(r,xp-12,yp,25,1,tone);
+    box(r,xp,yp-12,1,25,tone);
     box(r,xp-4,yp-4,9,9,tone);
-    box(r,xp-1,yp-1,3,3,0x111322);
-    label(r,x+17,y+126,2,0xccc3e4,horizontal);
-    label(r,x+17,y+152,2,0xccc3e4,vertical);
+    box(r,xp-2,yp-2,5,5,0x12172d);
+    label(r,x+12,y+150,2,0xa8b5d4,horizontal);
+    label(r,x+12,y+174,2,0xa8b5d4,vertical);
+}
+
+static void trace(SDL_Renderer *r, int x, int y, int radius, double phase, unsigned tone)
+{
+    const double tau = 6.283185307179586;
+    int last_x = x + radius, last_y = y;
+    color(r,0x39425d);
+    for (int i=1; i<=56; ++i) {
+        const double a = i * tau / 56.0;
+        const int next_x = x + (int)(radius * cos(a));
+        const int next_y = y + (int)(radius * .42 * sin(a));
+        SDL_RenderDrawLine(r,last_x,last_y,next_x,next_y);
+        last_x = next_x; last_y = next_y;
+    }
+    for (int i=0; i<13; ++i) {
+        const double a = phase * tau - i * .093;
+        const int dot = i == 0 ? 7 : 3;
+        box(r,x+(int)(radius*cos(a))-dot/2,y+(int)(radius*.42*sin(a))-dot/2,dot,dot,
+            i < 4 ? tone : 0x535a83);
+    }
+}
+
+static void planet(SDL_Renderer *r, int x, int y, int on, double phase)
+{
+    const int radius = 32;
+    const double rotation = phase * 6.283185307179586;
+    for (int row=-radius; row<=radius; ++row) {
+        const double v = row/(double)radius;
+        const int span = (int)(radius*sqrt(fmax(0.0,1.0-v*v)));
+        for (int col=-span; col<=span; col+=2) {
+            const double u = col/(double)radius;
+            const double z = sqrt(fmax(0.0,1.0-u*u-v*v));
+            const double light = fmax(0.0,.66*z-.47*u-.58*v);
+            const double path = atan2(u,z) + rotation;
+            const double dust = .5+.5*sin(18.0*v+2.5*sin(path*3.0)+1.2*cos(path*5.0));
+            const double rim = (1.0-z)*(1.0-z) * fmax(0.0,.44-u-v*.5);
+            const unsigned red = (unsigned)(24+light*(on?98:52)+dust*18.0+rim*38.0);
+            const unsigned green = (unsigned)(27+light*(on?88:49)+dust*9.0+rim*61.0);
+            const unsigned blue = (unsigned)(53+light*(on?137:71)+dust*28.0+rim*52.0);
+            box(r,x+col,y+row,col==span?1:2,1,(red<<16)|(green<<8)|blue);
+        }
+    }
+}
+
+static void motion_deck(SDL_Renderer *r, const Connection *c, uint32_t now, int link_active)
+{
+    const unsigned violet=0xc1a6ff, cyan=0x76e8ff, white=0xe5edff;
+    const int enabled = link_active && (c->options & ORBIT_STATUS_MOTION);
+    const int auto_on = link_active && (c->options & ORBIT_STATUS_AUTOPILOT);
+    box(r,293,271,438,318,0x0c1020);
+    box(r,293,271,438,2,0x4f4a75);
+    box(r,304,315,416,159,0x12172d);
+    for (int i=0; i<38; ++i) {
+        const int x=314+(i*181+i*i*11)%395, y=322+(i*73+i*i*3)%143;
+        box(r,x,y,i%7==0?2:1,1,i%7==0?0x656287:0x303850);
+    }
+    label(r,309,285,2,white,"MOTION RACK");
+    label(r,524,285,2,auto_on?cyan:0x9aabcf,auto_on?"AUTOPILOT ON":"AUTOPILOT OFF");
+    double phase = enabled ? c->phase/255.0 : (now%7200)/7200.0;
+    double stereo = (enabled ? c->stereo/254.0 : .5);
+    trace(r,512,393,157,phase,enabled?cyan:0x595d84);
+    trace(r,512,393,120,.17-phase*.8,enabled?violet:0x53567c);
+    trace(r,512,393,81,.62+phase+stereo*.11,enabled?0xf1b482:0x4a5072);
+    planet(r,512,393,enabled,phase);
+    const unsigned preset = c->chain & 127u;
+    const unsigned lane = c->motion & 7u;
+    const unsigned scene = c->motion >> 3;
+    label(r,310,488,3,enabled?cyan:white,preset && preset <= ORBIT_CHAIN_GLASS_MEMORY ? orbit_chain_presets[preset] : enabled && lane<ORBIT_MOTION_COUNT ? orbit_motion_names[lane] : "Standby");
+    label(r,312,529,2,0xacb9d6,preset ? (c->chain & 128u ? "Queued" : "Start+Y  Effects") : link_active && scene<ORBIT_SCENE_COUNT ? orbit_scene_names[scene] : "Waiting for FL");
+    box(r,312,569,185,3,0x313b59);
+    box(r,527,569,185,3,0x313b59);
+    if (enabled) {
+        box(r,312+(int)(phase*179),565,6,11,cyan);
+        box(r,527+(int)(stereo*179),565,6,11,violet);
+    }
+}
+
+static void draw_effects(SDL_Renderer *r,const Connection *c,uint32_t now)
+{
+    const unsigned ink=0xf3efff, soft=0xc4b7da, cyan=0x6ce3ff, amber=0xf4bc8a;
+    const unsigned preset=c->chain & 127u;
+    const int pending=(c->chain & 128u)!=0;
+    box(r,37,119,948,2,0x535675);
+    label(r,40,145,2,soft,"EFFECTS PRESET");
+    label(r,40,178,3,ink,preset<=ORBIT_CHAIN_GLASS_MEMORY ? orbit_chain_presets[preset] : "Legacy motion");
+    if (pending) label(r,528,149,2,amber,"QUEUED FOR BAR LINE");
+    else if (linked(c,now) && (c->options & ORBIT_STATUS_AUTOPILOT))
+        label(r,654,149,2,cyan,"AUTOPILOT ON");
+    else label(r,654,149,2,soft,"AUTOPILOT OFF");
+    if (preset>=ORBIT_CHAIN_MEMORY_SWELL && preset<=ORBIT_CHAIN_GLASS_MEMORY) {
+        const int values[]={c->phase,c->stereo};
+        const char* name[]={"FREEZE","GLITCH"};
+        const unsigned tones[]={cyan,0xc1a6ff};
+        for (int i=0;i<2;++i) {
+            const int x=37+485*i;
+            box(r,x,244,463,222,0x14182e);
+            box(r,x,244,463,2,tones[i]);
+            label(r,x+17,265,3,tones[i],name[i]);
+            trace(r,x+231,361,133,values[i]/255.0+(double)(now%3000)/3000.0,tones[i]);
+            box(r,x+17,435,427,4,0x374467);
+            box(r,x+17,433,427*values[i]/255,8,tones[i]);
+        }
+        if (!pending && (c->options & ORBIT_STATUS_MOTION) && preset!=ORBIT_CHAIN_GLASS_MEMORY)
+            label(r,40,473,2,amber,"CAPTURING");
+    } else
+    for (int i=0;i<3;++i) {
+        const int x=37+i*323;
+        const unsigned id=c->chain_effects[i]<CHAIN_EFFECT_COUNT ? c->chain_effects[i] : 0;
+        box(r,x,244,302,222,0x14182e);
+        box(r,x,244,302,2,pending ? amber : 0x585785);
+        const char* slots[]={"SLOT A","SLOT B","SLOT C"};
+        label(r,x+16,260,2,soft,slots[i]);
+        trace(r,x+151,352,94,(c->phase/255.0)+(double)i/3.0,pending ? amber : cyan);
+        label(r,x+16,419,2,id ? ink : soft,orbit_chain_effects[id]);
+    }
+    box(r,37,503,948,104,0x151a31);
+    label(r,53,522,2,cyan,"START+X   RANDOMIZE");
+    label(r,53,566,2,soft,"START+LEFT/RIGHT   PRESETS");
+    label(r,577,522,2,soft,"START   AUTOPILOT");
+    label(r,577,566,2,soft,"START+Y  PERFORMANCE");
+    label(r,39,704,2,soft,"SELECT Setup    A Reconnect    B Exit");
 }
 
 static void draw(SDL_Renderer *r, const Connection *c, unsigned held, uint32_t now)
@@ -295,18 +428,8 @@ static void draw(SDL_Renderer *r, const Connection *c, unsigned held, uint32_t n
         unsigned star=i%11==0?0x9382b5:i%3==0?0x514269:0x3c3155;
         box(r,x,y,i%11==0?2:1,i%11==0?2:1,star);
     }
-    // Draw a pair of shallow orbital traces in the open space in the title bar.
-    for (int lane=0; lane<2; ++lane) {
-        for (int i=0; i<=90; ++i) {
-            const int x=420+i*2;
-            const int offset=x-510;
-            const int y=37+lane*21+offset*offset/280;
-            box(r,x,y,2,1,lane==0?0x60467f:0x4f3b6d);
-        }
-    }
-    box(r,543,40,4,4,0xb389cf);
-    label(r,38,30,4,white,"ORBIT BOARD");
-    label(r,40,88,2,soft,"PERFORMANCE FX");
+    label(r,37,26,4,white,"ORBIT BOARD");
+    label(r,40,83,2,soft,"AURAFRAME LABS");
     if (c->config) {
         label(r,46,184,2,soft,"PC IPv4 address");
         for (int i=0; i<10; ++i) {
@@ -324,40 +447,49 @@ static void draw(SDL_Renderer *r, const Connection *c, unsigned held, uint32_t n
         const int active = linked(c,now);
         label(r,654,43,2,active?teal:orange,active?"CONNECTED":"WAITING FOR PLUGIN");
         label(r,654,73,2,soft,c->ip);
-        box(r,37,128,948,3,0x695384);
+        if (c->effects_page) {
+            draw_effects(r,c,now);
+            if (c->error[0]) label(r,46,742,2,orange,c->error);
+            SDL_RenderPresent(r);
+            return;
+        }
+        box(r,37,119,948,2,0x535675);
         const char *names[]={"CHOP","PHRASE","ECHO","HALF TIME","FREEZE"};
         const char *buttons[]={"L1","R1","Y","L2","R2"};
         for (int i=0; i<5; i++) {
             int x=37+i*191;
             int on = (held&(1u<<i))!=0;
-            box(r,x,150,183,83,on?0x303d63:0x241d3c);
-            box(r,x,150,183,2,on?teal:0x513d69);
-            label(r,x+11,156,2,on?teal:soft,buttons[i]);
-            label(r,x+11,190,2,white,names[i]);
+            box(r,x,141,183,78,on?0x253c55:0x171c34);
+            box(r,x,141,183,2,on?teal:0x474b6b);
+            label(r,x+11,150,2,on?teal:soft,buttons[i]);
+            label(r,x+11,185,2,white,names[i]);
         }
         char bank[48];
-        snprintf(bank, sizeof bank, "PHRASE BANK   %s", orbit_bank_names[c->bank]);
-        label(r,39,252,2,teal,bank);
-        label(r,630,252,2,soft,"D-PAD LEFT / RIGHT");
-        stick(r,37,305,c->input.axes[0],c->input.axes[1],"LEFT STICK","X  Scene blend","UP  Spectral Smear",teal);
-        stick(r,533,305,c->input.axes[2],c->input.axes[3],"RIGHT STICK",
-              held&ORBIT_FREEZE?"X  Grain scan": "X  Bend with R1",
-              held&ORBIT_FREEZE?"Y  Grain spread": "Y  Glide speed",orange);
+        snprintf(bank,sizeof bank,"PHRASE  %s",orbit_bank_names[c->bank]);
+        label(r,40,234,2,teal,bank);
+        label(r,650,234,2,soft,"D-PAD LEFT / RIGHT");
+        stick(r,37,271,c->input.axes[0],c->input.axes[1],"LEFT STICK","X  Scene","Y  Smear",teal);
+        stick(r,745,271,c->input.axes[2],c->input.axes[3],"RIGHT STICK",
+              held&ORBIT_FREEZE?"X  Grain scan":"X  Bend",
+              held&ORBIT_FREEZE?"Y  Spread":"Y  Slew",orange);
+        motion_deck(r,c,now,active);
         const unsigned wave = c->options;
-        label(r,39,511,2,wave & ORBIT_OPTION_SCENE?teal:soft,"L3  Scene Morph");
-        label(r,350,511,2,wave & ORBIT_OPTION_ANSWER?teal:soft,"UP  Answer Back");
-        label(r,670,511,2,wave & ORBIT_OPTION_BASS?teal:soft,"DOWN  Bass Protect");
-        label(r,39,567,2,white,"RHYTHM IMPRINT");
-        label(r,529,567,2,soft,"X  Tap step    R3  Clear");
+        label(r,40,489,2,wave & ORBIT_OPTION_SCENE?teal:soft,"L3 Scene");
+        label(r,40,531,2,wave & ORBIT_OPTION_ANSWER?teal:soft,"UP Answer");
+        label(r,748,489,2,wave & ORBIT_OPTION_BASS?teal:soft,"DOWN Bass");
+        label(r,748,531,2,soft,"START Auto");
+        label(r,748,565,2,soft,"START+Y FX");
+        label(r,40,610,2,white,"RHYTHM IMPRINT");
+        label(r,532,610,2,soft,"X Tap step    R3 Clear");
         for (int i=0; i<16; ++i) {
             int x=37+i*59;
             int on=(c->rhythm&(1u<<i))!=0;
-            box(r,x,606,54,40,on?0x484381:i%4==0?0x3a2b57:0x241d3c);
-            if (on) box(r,x,606,54,2,teal);
+            box(r,x,644,54,32,on?0x424e7d:i%4==0?0x343451:0x202740);
+            if (on) box(r,x,644,54,2,teal);
         }
-        label(r,39,680,2,soft,"SELECT Setup    A Reconnect    B Exit");
+        label(r,40,710,2,soft,"SELECT Setup    A Reconnect    B Exit");
     }
-    if (c->error[0]) label(r,46,702,2,orange,c->error);
+    if (c->error[0]) label(r,46,742,2,orange,c->error);
     SDL_RenderPresent(r);
 }
 
@@ -385,7 +517,7 @@ int main(int argc, char **argv)
     SDL_GameController *pad = NULL;
     uint32_t now = SDL_GetTicks(), began = now, next_draw = now, next_repeat = now;
     unsigned previous = 0, keys = 0;
-    int running = 1, tested = 0;
+    int running = 1, tested = 0, start_modified = 0;
     while (running) {
         now = SDL_GetTicks();
         int8_t axes[4];
@@ -405,9 +537,16 @@ int main(int argc, char **argv)
             if (elapsed >= 700 && elapsed < 760) held |= KEY_DOWNBIT | ORBIT_FREEZE;
             if (elapsed >= 700 && elapsed < 820) { axes[0] = 93; axes[1] = 125; }
             if (elapsed >= 900 && elapsed < 950) held |= KEY_CLEAR;
+            if (elapsed >= 960 && elapsed < 1020) held |= KEY_AUTO;
+            if (elapsed >= 1040 && elapsed < 1180) held |= KEY_AUTO;
+            if (elapsed >= 1055 && elapsed < 1080) held |= KEY_TAP;
+            if (elapsed >= 1085 && elapsed < 1110) held |= KEY_LEFTBIT;
+            if (elapsed >= 1115 && elapsed < 1140) held |= KEY_RIGHTBIT;
+            if (elapsed >= 1145 && elapsed < 1170) held |= ORBIT_ECHO;
             if (elapsed >= 1250) { tested = linked(&c,now); break; }
         }
         unsigned press = held & ~previous;
+        const unsigned release = previous & ~held;
         previous = held;
         if (press & KEY_BACK) break;
         if (press & KEY_SETUP) {
@@ -434,8 +573,21 @@ int main(int argc, char **argv)
                 c.values[c.cursor] = (c.values[c.cursor]+range+delta)%range;
             }
         }
-        if (press & KEY_OK) start_link(&c,c.config);
+        if ((press & KEY_OK) || (c.config && (press & KEY_AUTO))) start_link(&c,c.config);
         if (!c.config) {
+            if (press & KEY_AUTO) start_modified = 0;
+            if (held & KEY_AUTO) {
+                const unsigned chord = press & (KEY_LEFTBIT|KEY_RIGHTBIT|KEY_TAP|ORBIT_ECHO);
+                if (chord) start_modified = 1;
+                if (chord & ORBIT_ECHO) c.effects_page = !c.effects_page;
+                if (linked(&c,now)) {
+                    if (chord & KEY_TAP) ++c.input.actions[ORBIT_CHAIN_RANDOM];
+                    if (chord & KEY_LEFTBIT) ++c.input.actions[ORBIT_CHAIN_PREV];
+                    if (chord & KEY_RIGHTBIT) ++c.input.actions[ORBIT_CHAIN_NEXT];
+                }
+                held &= ~ORBIT_ECHO;
+                press &= ~(KEY_LEFTBIT|KEY_RIGHTBIT|KEY_TAP);
+            }
             if (linked(&c, now)) {
                 if (press & KEY_LEFTBIT) c.bank_counter = (c.bank_counter + 3) & ORBIT_BANK_MASK;
                 if (press & KEY_RIGHTBIT) c.bank_counter = (c.bank_counter + 1) & ORBIT_BANK_MASK;
@@ -443,6 +595,7 @@ int main(int argc, char **argv)
                 if (press & KEY_CLEAR) ++c.input.actions[ORBIT_CLEAR];
                 if (press & KEY_UPBIT) ++c.input.actions[ORBIT_ANSWER];
                 if (press & KEY_DOWNBIT) ++c.input.actions[ORBIT_BASS];
+                if ((release & KEY_AUTO) && !start_modified) ++c.input.actions[ORBIT_AUTOPILOT];
                 if (press & KEY_SCENE) ++c.input.actions[ORBIT_SCENE];
             }
             c.input.flags = (uint8_t)(held & ORBIT_LIVE_FLAGS);

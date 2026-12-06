@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Hear the Orbit Board FX controller workflow on Astronomical. Three stereo demos by Auraframe Labs.">
+    <meta name="color-scheme" content="dark">
+    <title>Videos · Orbit Board Controller</title>
+    <style>
+        :root { color-scheme: dark; --bg: #090b16; --panel: #121729; --line: #323852; --ink: #f1f4ff; --muted: #b9c3df; --accent: #86e7f8; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: radial-gradient(ellipse at 82% -10%,#241c45,transparent 56rem),var(--bg); color: var(--ink); font: 1rem/1.55 system-ui,sans-serif; }
+        a { color: var(--accent); text-underline-offset: .2em; }
+        a:focus-visible, video:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+        .shell { width: min(74rem,calc(100% - 2rem)); margin: auto; }
+        header { border-bottom: 1px solid var(--line); }
+        header .shell { min-height: 4.5rem; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; align-items: center; justify-content: space-between; }
+        .brand { color: var(--ink); font-weight: 700; letter-spacing: .04em; text-decoration: none; }
+        nav { display: flex; gap: 1.4rem; }
+        nav a { padding: .65rem 0; text-decoration: none; }
+        nav a[aria-current="page"] { color: var(--ink); border-bottom: 2px solid var(--accent); }
+        main { padding: clamp(2.5rem,7vw,5rem) 0 3.5rem; }
+        h1 { font-size: clamp(2.7rem,8vw,5.7rem); letter-spacing: -.055em; line-height: 1; margin: 0 0 1rem; }
+        .intro { margin: 0 0 2.3rem; color: var(--muted); max-width: 38rem; }
+        .grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1.15rem; }
+        article { background: var(--panel); border: 1px solid var(--line); border-radius: .85rem; overflow: hidden; }
+        video { display: block; width: 100%; aspect-ratio: 9/16; object-fit: contain; background: #080b14; }
+        .description { padding: 1rem 1.15rem 1.3rem; }
+        h2 { font-size: 1.3rem; letter-spacing: -.015em; margin: 0 0 .3rem; }
+        .description p { color: var(--muted); margin: 0; }
+        .download { display: inline-block; margin-top: .8rem; font-size: .9rem; }
+        footer { border-top: 1px solid var(--line); padding: 1.3rem 0 2rem; color: var(--muted); font-size: .88rem; }
+        @media (max-width: 48rem) { .grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+        @media (max-width: 32rem) { .grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="shell">
+            <a class="brand" href="https://github.com/AuraframeLabs/orbit-board-controller">ORBIT BOARD</a>
+            <nav aria-label="Project">
+                <a href="https://github.com/AuraframeLabs/orbit-board-controller">Controller</a>
+                <a href="./" aria-current="page">Videos</a>
+            </nav>
+        </div>
+    </header>
+    <main class="shell">
+        <h1>Videos</h1>
+        <p class="intro">Three 45-second passes through Orbit Board FX on <em>Astronomical</em>, a B minor loop at 113 BPM. Each starts with the dry loop so you can hear what changes.</p>
+        <div class="grid">
+            <article aria-labelledby="loop-title">
+                <video controls playsinline preload="none" width="540" height="960" poster="astronomical-loop-flip.jpg" aria-labelledby="loop-title">
+                    <source src="astronomical-loop-flip.mp4" type="video/mp4">
+                    <a href="astronomical-loop-flip.mp4">Open the Loop Flip video.</a>
+                </video>
+                <div class="description">
+                    <h2 id="loop-title">Loop Flip</h2>
+                    <p>Half Time, Phrase, chop, grain freeze, and rhythmic gates reshape the loop.</p>
+                    <a class="download" href="astronomical-loop-flip.mp4" download>Download Loop Flip MP4</a>
+                </div>
+            </article>
+            <article aria-labelledby="motion-title">
+                <video controls playsinline preload="none" width="540" height="960" poster="astronomical-fx-lfo.jpg" aria-labelledby="motion-title">
+                    <source src="astronomical-fx-lfo.mp4" type="video/mp4">
+                    <a href="astronomical-fx-lfo.mp4">Open the FX + LFO video.</a>
+                </video>
+                <div class="description">
+                    <h2 id="motion-title">FX + LFO</h2>
+                    <p>Hear wet-mix pulses and stereo movement separately, then hear them together. Glass Corridor starts at 0:34.</p>
+                    <a class="download" href="astronomical-fx-lfo.mp4" download>Download FX + LFO MP4</a>
+                </div>
+            </article>
+            <article aria-labelledby="memory-title">
+                <video controls playsinline preload="none" width="540" height="960" poster="astronomical-impulse-memory.jpg" aria-labelledby="memory-title">
+                    <source src="astronomical-impulse-memory.mp4" type="video/mp4">
+                    <a href="astronomical-impulse-memory.mp4">Open the Impulse Memory video.</a>
+                </video>
+                <div class="description">
+                    <h2 id="memory-title">Impulse Memory</h2>
+                    <p>Audio-triggered freeze and glitch layers. Glass Memory starts at 0:27.6 and feeds both layers from Glass Corridor.</p>
+                    <a class="download" href="astronomical-impulse-memory.mp4" download>Download Impulse Memory MP4</a>
+                </div>
+            </article>
+        </div>
+    </main>
+    <footer><div class="shell">Auraframe Labs · Offline renders of the Orbit Board FX engine with the controller UI.</div></footer>
+</body>
+</html>
