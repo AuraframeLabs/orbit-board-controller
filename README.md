@@ -2,6 +2,11 @@
 
 A TrimUI Brick Pro controller for **Orbit Board FX** by Auraframe Labs. Play the effects on an armed FL Studio mixer insert using the Brick's buttons and sticks. The controller sends input over your local network. Audio processing and performance recording run in the companion Windows VST3.
 
+## Follow Audio Milan
+
+- [Instagram · @prod_audiomilan](https://www.instagram.com/prod_audiomilan/)
+- [Rapchat · Prod by Audio Milan](https://rapchat.com/profile/835CEE30-4DE1-11EE-BE45-81E701704557)
+
 ## Videos
 
 [Watch the Orbit Board demos](https://auraframelabs.github.io/orbit-board-controller/) for Loop Flip, FX + LFO, and Impulse Memory. Each is a 45-second offline render of the companion FX engine with the controller display.
