@@ -1,6 +1,6 @@
 # Orbit Board Controller
 
-A TrimUI Brick Pro controller for **Orbit Board FX** by Auraframe Labs. Play the effects on an armed FL Studio mixer insert using the Brick's buttons and sticks. The controller sends input over your local network. Audio processing and performance recording run in the companion Windows VST3.
+**Orbit Board FX** is a Windows VST3 for reshaping loops, with a TrimUI Brick Pro controller by Auraframe Labs. Play the effects on an armed FL Studio mixer insert using the Brick's buttons and sticks. The controller sends input over your local network. Audio processing and performance recording run in the companion Windows VST3.
 
 ## Start Here
 
@@ -52,18 +52,24 @@ Producers, Brick testers, and developers can all help improve Orbit Board.
 
 - **Test a setup.** Try pairing or reconnecting on your Brick firmware, or check that the VST3 scans and opens in your version of FL Studio. Include your versions and steps if something breaks.
 - **Suggest a musical idea.** Tell us what you want a loop to do. A short reference clip, tempo, or description of the change you want to hear is welcome.
-- **Send a pull request.** Good first contributions include clarifying setup instructions, documenting a firmware compatibility result, or improving a controller theme or button mapping. Open an issue to discuss a larger change first. See the [contribution guide](CONTRIBUTING.md) for build and controller details.
+- **Send a pull request.** Good first contributions include clarifying setup instructions, documenting a firmware compatibility result, improving a controller theme or button mapping, or contributing a preset or DSP fix. Open an issue to discuss a larger change first. See the [contribution guide](CONTRIBUTING.md) for build and review details.
 
 In [GitHub Issues](https://github.com/AuraframeLabs/orbit-board-controller/issues), select **New issue** and choose **Bug Report** or **Preset & Effect Request**.
 
 ## Build
 
+**Windows VST3.** See the [plugin source and build guide](source/README.md) for the effects engine, presets, LFOs, plugin editor, and Windows build commands.
+
+**Brick controller.**
+
 On Linux, install a C11 compiler, Make, and the SDL2 development libraries, then run `make -C controller`. For a desktop smoke test, run the resulting `controller/orbit_controller` executable. It writes pairing settings in its working directory.
 
 For the Brick Pro, use an AArch64 Linux toolchain and provide SDL2 and libc compatible with your handheld firmware. For example, with a configured target toolchain and sysroot, run `make -C controller CC=aarch64-linux-gnu-gcc` from a clean source checkout. Copy the resulting executable to `Apps/OrbitController/`.
 
-The C headers in `source/` define the shared controller packet format and display names. The companion VST3 is distributed separately. See [Contributing](CONTRIBUTING.md) for controller ports, themes, and mappings.
+The shared C headers in `source/` define the controller packet format and display names. See [Contributing](CONTRIBUTING.md) for plugin changes, controller ports, themes, and mappings.
 
 ## License
+
+Orbit Board FX plugin code is available under [GNU AGPL version 3](source/LICENSE-AGPL-3.0.txt). See the [plugin license notes](source/README.md#license) for shared headers and JUCE.
 
 Auraframe Labs controller code and shared headers are available under the [MIT License](LICENSE). The bundled DejaVu glyph data retains its [upstream terms](controller/DejaVu-LICENSE). The Orbit Board artwork and demo videos are excluded from the MIT grant.
