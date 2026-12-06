@@ -2,6 +2,10 @@
 
 A TrimUI Brick Pro controller for **Orbit Board FX** by Auraframe Labs. Play the effects on an armed FL Studio mixer insert using the Brick's buttons and sticks. The controller sends input over your local network. Audio processing and performance recording run in the companion Windows VST3.
 
+## Download
+
+[Download Orbit Board FX for Windows and Brick Pro](https://github.com/AuraframeLabs/orbit-board-controller/releases/tag/v0.8.0). The release ZIP includes the Windows x64 VST3, the TrimUI Brick Pro app, and installation instructions.
+
 ## Follow Auraframe Labs
 
 [Instagram · @auraframelabs](https://www.instagram.com/auraframelabs/)
